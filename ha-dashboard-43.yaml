@@ -1,11 +1,23 @@
 # ============================================================
 # ESPHome Dashboard - Waveshare ESP32-S3-Touch-LCD-4.3
-# Minimal working config based on bundoon's example
+# Enhanced with LVGL best practices
 # ============================================================
 
 esphome:
   name: ha-dashboard-43
   friendly_name: HA Dashboard 4.3
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 500ms
+        - lvgl.page.show: main_page
+        - logger.log: "Dashboard boot - showing main_page"
+    - priority: -10
+      then:
+        - wait_until:
+            api.connected:
+        - delay: 2s
+        - script.execute: refresh_all_widgets
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -23,6 +35,7 @@ logger:
 api:
   encryption:
     key: !secret api_encryption_key
+  reboot_timeout: 0s
 
 ota:
   - platform: esphome
@@ -31,6 +44,8 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  ap:
+    ssid: "ha-dashboard-43 Fallback"
 
 i2c:
   sda: 8
@@ -95,15 +110,600 @@ touchscreen:
       ch422g: exio
       number: 1
 
+# ============================================================
+# Images and Icons
+# ============================================================
+
+image:
+  binary:
+    - file: mdi:weather-sunny
+      id: img_weather_sunny
+      resize: 32x32
+    - file: mdi:weather-cloudy
+      id: img_weather_cloudy
+      resize: 32x32
+    - file: mdi:weather-partly-cloudy
+      id: img_weather_partly_cloudy
+      resize: 32x32
+    - file: mdi:weather-rainy
+      id: img_weather_rainy
+      resize: 32x32
+    - file: mdi:weather-lightning-rainy
+      id: img_weather_storm
+      resize: 32x32
+    - file: mdi:weather-snowy
+      id: img_weather_snowy
+      resize: 32x32
+    - file: mdi:weather-fog
+      id: img_weather_fog
+      resize: 32x32
+    - file: mdi:weather-night
+      id: img_weather_night
+      resize: 32x32
+    - file: mdi:lightbulb
+      id: img_lightbulb
+      resize: 24x24
+    - file: mdi:lightbulb-on
+      id: img_lightbulb_on
+      resize: 24x24
+    - file: mdi:book-open-variant
+      id: img_scene_read
+      resize: 24x24
+    - file: mdi:spa
+      id: img_scene_relax
+      resize: 24x24
+    - file: mdi:weather-night
+      id: img_scene_night
+      resize: 24x24
+    - file: mdi:chevron-left
+      id: img_nav_prev
+      resize: 32x32
+    - file: mdi:home
+      id: img_nav_home
+      resize: 32x32
+    - file: mdi:chevron-right
+      id: img_nav_next
+      resize: 32x32
+
+# ============================================================
+# Time and Home Assistant Integration
+# ============================================================
+
+time:
+  - platform: homeassistant
+    id: ha_time
+    timezone: America/New_York
+
+sensor:
+  - platform: homeassistant
+    id: outdoor_temp
+    entity_id: weather.forecast_home
+    attribute: temperature
+    internal: true
+
+text_sensor:
+  - platform: homeassistant
+    id: weather_condition
+    entity_id: weather.forecast_home
+    internal: true
+
+# Binary sensors for light state tracking
+binary_sensor:
+  - platform: homeassistant
+    id: bs_living_room_light
+    entity_id: light.living_room_main_lights
+    internal: true
+    on_state:
+      then:
+        - lambda: |
+            if (x) id(sw_living_room).turn_on();
+            else id(sw_living_room).turn_off();
+
+  - platform: homeassistant
+    id: bs_kitchen_light
+    entity_id: light.kitchen_main_lights
+    internal: true
+    on_state:
+      then:
+        - lambda: |
+            if (x) id(sw_kitchen).turn_on();
+            else id(sw_kitchen).turn_off();
+
+  - platform: homeassistant
+    id: bs_bedroom_light
+    entity_id: light.bedroom
+    internal: true
+    on_state:
+      then:
+        - lambda: |
+            if (x) id(sw_bedroom).turn_on();
+            else id(sw_bedroom).turn_off();
+
+  - platform: homeassistant
+    id: bs_office_light
+    entity_id: light.office
+    internal: true
+    on_state:
+      then:
+        - lambda: |
+            if (x) id(sw_office).turn_on();
+            else id(sw_office).turn_off();
+
+# LVGL platform switches for bidirectional sync
+switch:
+  - platform: lvgl
+    widget: btn_living_room
+    id: sw_living_room
+
+  - platform: lvgl
+    widget: btn_kitchen
+    id: sw_kitchen
+
+  - platform: lvgl
+    widget: btn_bedroom
+    id: sw_bedroom
+
+  - platform: lvgl
+    widget: btn_office
+    id: sw_office
+
+# ============================================================
+# LVGL Dashboard UI
+# ============================================================
+
 lvgl:
   buffer_size: 25%
+  color_depth: 16
+
+  style_definitions:
+    - id: card_style
+      bg_color: 0x1a1a1a
+      bg_opa: COVER
+      radius: 12
+      pad_all: 15
+      border_width: 0
+      outline_width: 0
+      shadow_width: 0
+
+    - id: header_style
+      bg_color: 0x2d2d2d
+      bg_opa: COVER
+      radius: 8
+      pad_all: 10
+      border_width: 0
+
+    - id: btn_unchecked_style
+      bg_color: 0x3d3d3d
+      bg_opa: COVER
+      text_color: 0xAAAAAA
+      radius: 8
+      pad_all: 12
+      border_width: 0
+
+    - id: text_primary_style
+      text_color: 0xFFFFFF
+      text_font: MONTSERRAT_16
+
+    - id: text_secondary_style
+      text_color: 0xAAAAAA
+      text_font: MONTSERRAT_12
+
+    - id: text_large_style
+      text_color: 0xFFFFFF
+      text_font: MONTSERRAT_32
+
+    - id: text_title_style
+      text_color: 0xFFFFFF
+      text_font: MONTSERRAT_24
+
+    - id: nav_btn_style
+      bg_color: 0x2d2d2d
+      bg_opa: COVER
+      radius: 8
+      pad_all: 8
+      border_width: 0
+
+  top_layer:
+    bg_color: 0x000000
+    bg_opa: TRANSP
+    widgets:
+      - obj:
+          height: 60
+          width: 760
+          align: BOTTOM_MID
+          y: 5
+          bg_color: 0x2d2d2d
+          bg_opa: COVER
+          radius: 12
+          border_width: 0
+          scrollbar_mode: "off"
+          scrollable: false
+          layout:
+            type: flex
+            flex_flow: row
+            flex_align_main: CENTER
+            pad_column: 30
+          widgets:
+            - button:
+                id: btn_nav_prev
+                styles: nav_btn_style
+                width: 50
+                height: 50
+                on_click:
+                  then:
+                    - lvgl.page.previous
+                widgets:
+                  - image:
+                      src: img_nav_prev
+                      image_recolor: 0xFFFFFF
+                      image_recolor_opa: 100%
+                      align: CENTER
+            - button:
+                id: btn_nav_home
+                styles: nav_btn_style
+                width: 50
+                height: 50
+                on_click:
+                  then:
+                    - lvgl.page.show: main_page
+                widgets:
+                  - image:
+                      src: img_nav_home
+                      image_recolor: 0xFFFFFF
+                      image_recolor_opa: 100%
+                      align: CENTER
+            - button:
+                id: btn_nav_next
+                styles: nav_btn_style
+                width: 50
+                height: 50
+                on_click:
+                  then:
+                    - lvgl.page.next
+                widgets:
+                  - image:
+                      src: img_nav_next
+                      image_recolor: 0xFFFFFF
+                      image_recolor_opa: 100%
+                      align: CENTER
+
   pages:
     - id: main_page
       bg_color: 0x000000
-      pad_all: 0
+      pad_all: 10
+      layout:
+        type: flex
+        flex_flow: column
+        pad_row: 10
+
       widgets:
-        - label:
-            text: "Display Working!"
-            text_font: montserrat_24
-            text_color: 0xFFFFFF
-            align: center
+        # Header row
+        - obj:
+            styles: header_style
+            height: 70
+            width: 780
+            scrollbar_mode: "off"
+            scrollable: false
+            layout:
+              type: flex
+              flex_flow: row
+              flex_align_main: SPACE_BETWEEN
+              pad_column: 10
+            widgets:
+              - label:
+                  id: time_label
+                  text: "--:--"
+                  styles: text_large_style
+                  text_font: MONTSERRAT_36
+                  flex_grow: 0
+              - obj:
+                  width: 40
+                  height: 40
+                  bg_opa: TRANSP
+                  border_width: 0
+                  widgets:
+                    - image:
+                        id: weather_icon_display
+                        src: img_weather_sunny
+                        image_recolor: 0xF0E000
+                        image_recolor_opa: 100%
+                        align: CENTER
+              - label:
+                  id: date_label
+                  text: "Loading..."
+                  styles: text_secondary_style
+                  flex_grow: 0
+
+        # Weather section
+        - obj:
+            styles: card_style
+            height: 80
+            width: 780
+            scrollbar_mode: "off"
+            scrollable: false
+            layout:
+              type: flex
+              flex_flow: row
+              flex_align_main: SPACE_BETWEEN
+              pad_column: 10
+            widgets:
+              - label:
+                  text: "Weather"
+                  styles: text_title_style
+                  flex_grow: 0
+              - label:
+                  id: weather_condition_label
+                  styles: text_title_style
+                  text: "--"
+                  flex_grow: 1
+                  text_align: CENTER
+              - label:
+                  id: outdoor_temp_label
+                  text: "--F"
+                  styles: text_large_style
+                  text_font: MONTSERRAT_28
+                  flex_grow: 0
+
+        # Lights section
+        - obj:
+            styles: card_style
+            height: 200
+            width: 780
+            scrollbar_mode: "off"
+            scrollable: false
+            layout:
+              type: flex
+              flex_flow: row_wrap
+              pad_row: 10
+              pad_column: 10
+            widgets:
+              - label:
+                  text: "Lights"
+                  styles: text_title_style
+                  width: 100%
+              - button:
+                  id: btn_living_room
+                  styles: btn_unchecked_style
+                  checkable: true
+                  width: 180
+                  height: 60
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: light.toggle
+                          data:
+                            entity_id: light.living_room_main_lights
+                  widgets:
+                    - image:
+                        src: img_lightbulb
+                        image_recolor: 0x808080
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 10
+                    - label:
+                        text: "Living"
+                        styles: text_primary_style
+                        align: CENTER
+                        text_font: MONTSERRAT_14
+              - button:
+                  id: btn_kitchen
+                  styles: btn_unchecked_style
+                  checkable: true
+                  width: 180
+                  height: 60
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: light.toggle
+                          data:
+                            entity_id: light.kitchen_main_lights
+                  widgets:
+                    - image:
+                        src: img_lightbulb
+                        image_recolor: 0x808080
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 10
+                    - label:
+                        text: "Kitchen"
+                        styles: text_primary_style
+                        align: CENTER
+                        text_font: MONTSERRAT_14
+              - button:
+                  id: btn_bedroom
+                  styles: btn_unchecked_style
+                  checkable: true
+                  width: 180
+                  height: 60
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: light.toggle
+                          data:
+                            entity_id: light.bedroom
+                  widgets:
+                    - image:
+                        src: img_lightbulb
+                        image_recolor: 0x808080
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 10
+                    - label:
+                        text: "Bedroom"
+                        styles: text_primary_style
+                        align: CENTER
+                        text_font: MONTSERRAT_14
+              - button:
+                  id: btn_office
+                  styles: btn_unchecked_style
+                  checkable: true
+                  width: 180
+                  height: 60
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: light.toggle
+                          data:
+                            entity_id: light.office
+                  widgets:
+                    - image:
+                        src: img_lightbulb
+                        image_recolor: 0x808080
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 10
+                    - label:
+                        text: "Office"
+                        styles: text_primary_style
+                        align: CENTER
+                        text_font: MONTSERRAT_14
+
+        # Scenes section
+        - obj:
+            styles: card_style
+            height: 80
+            width: 780
+            scrollbar_mode: "off"
+            scrollable: false
+            layout:
+              type: flex
+              flex_flow: row
+              flex_align_main: START
+              pad_column: 15
+            widgets:
+              - label:
+                  text: "Bathroom"
+                  styles: text_title_style
+                  width: 100
+                  flex_grow: 0
+              - button:
+                  styles: btn_unchecked_style
+                  width: 100
+                  height: 50
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: scene.turn_on
+                          data:
+                            entity_id: scene.downstairs_bathroom_read
+                  widgets:
+                    - image:
+                        src: img_scene_read
+                        image_recolor: 0xAAAAAA
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 5
+                    - label:
+                        text: "Read"
+                        styles: text_primary_style
+                        text_font: MONTSERRAT_12
+                        align: CENTER
+              - button:
+                  styles: btn_unchecked_style
+                  width: 100
+                  height: 50
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: scene.turn_on
+                          data:
+                            entity_id: scene.downstairs_bathroom_relax
+                  widgets:
+                    - image:
+                        src: img_scene_relax
+                        image_recolor: 0xAAAAAA
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 5
+                    - label:
+                        text: "Relax"
+                        styles: text_primary_style
+                        text_font: MONTSERRAT_12
+                        align: CENTER
+              - button:
+                  styles: btn_unchecked_style
+                  width: 100
+                  height: 50
+                  on_click:
+                    then:
+                      - homeassistant.action:
+                          action: scene.turn_on
+                          data:
+                            entity_id: scene.downstairs_bathroom_nightlight
+                  widgets:
+                    - image:
+                        src: img_scene_night
+                        image_recolor: 0xAAAAAA
+                        image_recolor_opa: 100%
+                        align: LEFT_MID
+                        x: 5
+                    - label:
+                        text: "Night"
+                        styles: text_primary_style
+                        text_font: MONTSERRAT_12
+                        align: CENTER
+
+  on_idle:
+    timeout: 1s
+    then:
+      - script.execute: update_display
+
+# ============================================================
+# Scripts for UI Updates
+# ============================================================
+script:
+  - id: refresh_all_widgets
+    then:
+      - script.execute: update_display
+      - logger.log: "Boot-time widget refresh completed"
+
+  - id: update_display
+    then:
+      - lvgl.label.update:
+          id: time_label
+          text: !lambda return id(ha_time).now().strftime("%H:%M");
+
+      - lvgl.label.update:
+          id: date_label
+          text: !lambda return id(ha_time).now().strftime("%a, %b %d");
+
+      - lvgl.label.update:
+          id: weather_condition_label
+          text: !lambda |-
+            if (id(weather_condition).state.empty()) return std::string("--");
+            return id(weather_condition).state;
+
+      # Update weather icon based on condition
+      - lambda: |-
+          std::string condition = id(weather_condition).state;
+          if (condition.empty()) return;
+          std::transform(condition.begin(), condition.end(), condition.begin(), ::tolower);
+          if (condition.find("sun") != std::string::npos ||
+              condition.find("clear") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_sunny));
+          } else if (condition.find("cloud") != std::string::npos &&
+                     condition.find("part") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_partly_cloudy));
+          } else if (condition.find("cloud") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_cloudy));
+          } else if (condition.find("rain") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_rainy));
+          } else if (condition.find("storm") != std::string::npos ||
+                     condition.find("thunder") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_storm));
+          } else if (condition.find("snow") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_snowy));
+          } else if (condition.find("fog") != std::string::npos ||
+                     condition.find("mist") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_fog));
+          } else if (condition.find("night") != std::string::npos) {
+            lv_img_set_src(id(weather_icon_display), id(img_weather_night));
+          }
+
+      - lvgl.label.update:
+          id: outdoor_temp_label
+          text: !lambda |-
+            if (isnan(id(outdoor_temp).state)) return std::string("--F");
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%.0fF", id(outdoor_temp).state);
+            return std::string(buf);
