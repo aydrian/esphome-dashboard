@@ -1,0 +1,235 @@
+# ============================================================
+# ESPHome Dashboard - Waveshare ESP32-S3-Touch-LCD-4.3
+# Home Assistant Wall-Mounted Dashboard
+# ============================================================
+
+esphome:
+  name: ha-dashboard-43
+  friendly_name: HA Dashboard 4.3
+  platformio_options:
+    board_build.arduino.memory_type: qio_opi
+    board_build.flash_mode: qio
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  framework:
+    type: arduino
+    version: latest
+
+# --- Basic Configuration ---
+logger:
+  level: INFO
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "HA Dashboard Fallback"
+    password: !secret fallback_password
+
+captive_portal:
+
+# --- Display Configuration ---
+spi:
+  - id: display_spi
+    clk_pin: GPIO6
+    mosi_pin: GPIO7
+    miso_pin: GPIO12
+
+display:
+  - platform: ili9xxx
+    id: lcd_display
+    model: ili9488
+    spi_id: display_spi
+    cs_pin: GPIO5
+    dc_pin: GPIO4
+    reset_pin: GPIO48
+    rotation: 0
+    update_interval: never
+    dimensions:
+      width: 480
+      height: 320
+    color_order: bgr
+    invert_colors: false
+
+# --- Touchscreen Configuration ---
+i2c:
+  - id: touch_i2c
+    sda: GPIO38
+    scl: GPIO39
+    scan: false
+
+touchscreen:
+  - platform: cst226
+    id: touch_controller
+    i2c_id: touch_i2c
+    interrupt_pin: GPIO40
+    reset_pin: GPIO41
+    update_interval: 50ms
+    transform:
+      mirror_x: false
+      mirror_y: false
+      swap_xy: true
+
+# --- LVGL Configuration ---
+lvgl:
+  displays:
+    - lcd_display
+  touchscreens:
+    - touch_controller
+  color_depth: 16
+  buffer_size: 25%
+  theme:
+    bg_color: 0x1a1a1a
+
+  # --- Dashboard Pages ---
+  pages:
+    - id: main_page
+      layout:
+        type: flex
+        flex_flow: column
+        pad_all: 10
+      widgets:
+        # Header
+        - obj:
+            layout:
+              type: flex
+              flex_flow: row
+              pad_all: 10
+            bg_color: 0x2d2d2d
+            bg_opa: cover
+            border_radius: 8
+            height: 60
+            widgets:
+              - label:
+                  id: header_title
+                  text: "Home Dashboard"
+                  text_font: montserrat_24
+                  text_color: 0xffffff
+                  align: center
+
+        # Status Row
+        - obj:
+            layout:
+              type: flex
+              flex_flow: row
+              pad_all: 8
+              flex_grow: 0
+            widgets:
+              - label:
+                  id: time_label
+                  text: "--:--"
+                  text_font: montserrat_20
+                  text_color: 0xcccccc
+              - label:
+                  id: wifi_status
+                  text: "WiFi: OK"
+                  text_font: montserrat_16
+                  text_color: 0x4caf50
+
+        # Main Content Area (placeholder for room widgets)
+        - obj:
+            id: content_area
+            layout:
+              type: flex
+              flex_flow: row_wrap
+              pad_all: 10
+              gap: 10
+            flex_grow: 1
+            bg_color: 0x252525
+            bg_opa: cover
+            border_radius: 8
+            widgets:
+              - label:
+                  text: "Dashboard Ready"
+                  text_font: montserrat_16
+                  text_color: 0x888888
+                  align: center
+
+        # Footer
+        - obj:
+            layout:
+              type: flex
+              flex_flow: row
+              pad_all: 8
+            height: 40
+            bg_color: 0x2d2d2d
+            bg_opa: cover
+            border_radius: 8
+            widgets:
+              - label:
+                  id: status_footer
+                  text: "Connected to Home Assistant"
+                  text_font: montserrat_14
+                  text_color: 0x888888
+                  align: center
+
+# --- Sensors ---
+sensor:
+  - platform: uptime
+    name: Uptime
+    id: uptime_sensor
+    update_interval: 60s
+
+  - platform: wifi_signal
+    name: WiFi Signal
+    id: wifi_signal_db
+    update_interval: 60s
+
+# --- Binary Sensors ---
+binary_sensor:
+  - platform: status
+    name: API Status
+    id: api_status
+
+# --- Text Sensors ---
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: IP Address
+      id: ip_address
+
+  - platform: template
+    name: Time Display
+    id: time_display
+    lambda: |-
+      auto time = id(homeassistant_time).now();
+      if (time.is_valid()) {
+        char buf[9];
+        sprintf(buf, "%02d:%02d", time.hour, time.minute);
+        return std::string(buf);
+      }
+      return std::string("--:--");
+    update_interval: 30s
+
+# --- Time Source ---
+time:
+  - platform: homeassistant
+    id: homeassistant_time
+    timezone: America/New_York
+
+# --- Status LEDs (if available on board) ---
+light:
+  - platform: status_led
+    name: Status LED
+    id: status_led
+    pin: GPIO2
+    restore_mode: always_off
+
+# --- Home Assistant Sensors (examples to be customized) ---
+# Add your specific Home Assistant entity sensors here
+# Example:
+# sensor:
+#   - platform: homeassistant
+#     name: Living Room Temperature
+#     entity_id: sensor.living_room_temperature
+#     id: living_room_temp

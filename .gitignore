@@ -1,0 +1,61 @@
+# ================================================
+# ESPHome Dashboard - Git Ignore
+# Waveshare ESP32-S3-Touch-LCD-4.3
+# ================================================
+
+# --- ESPHome Secrets & Build ---
+secrets.yaml
+.esphome/
+**/.esphome/
+
+# --- Compiled Firmware ---
+*.uf2
+*.bin
+*.elf
+*.hex
+*.map
+build/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+ENV/
+
+# --- IDE & Editor ---
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+.*.swp
+.*.swo
+
+# --- OS Files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# --- Logs & Backups ---
+*.log
+*.bak
+*.backup
+*~
+
+# --- Home Assistant (if copied locally) ---
+.ha/
+storage/
