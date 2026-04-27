@@ -59,3 +59,5 @@ Thumbs.db
 # --- Home Assistant (if copied locally) ---
 .ha/
 storage/
+
+.claude/settings.local.json
